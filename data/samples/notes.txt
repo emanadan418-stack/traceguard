@@ -1,0 +1,48 @@
+TraceGuard Agent Platform - Project Notes
+
+Overview
+--------
+TraceGuard is an autonomous AI agent platform that executes multi-step tasks
+using a set of registered tools. The system maintains complete observability
+through execution tracing and enforces safety through an independent policy engine.
+
+Architecture
+------------
+The platform consists of several modular components:
+
+1. Agent Orchestrator: Manages the full lifecycle of a task execution.
+   It coordinates planning, tool selection, policy checks, and completion verification.
+
+2. Planning Engine: Uses the LLM to break a natural-language task into
+   discrete steps, each with an optional tool assignment.
+
+3. Tool Registry: A central catalog of all available tools. No tool can
+   execute unless it is registered here.
+
+4. Policy Engine: An independent safety layer that evaluates every proposed
+   tool call. It classifies actions as low, medium, or high risk.
+
+5. Approval Manager: Handles human-in-the-loop decisions for medium-risk
+   and high-risk operations.
+
+6. Trace Manager: Records every execution event in the SQLite database.
+   The trace includes every tool call, its inputs and outputs, policy
+   decisions, and timing information.
+
+Key Design Principles
+---------------------
+- The LLM never executes tools directly.
+- All tool calls pass through the policy engine.
+- Every execution event is recorded in full.
+- Humans can pause execution and review pending actions.
+- Failures are recorded honestly, not hidden.
+- Metrics are computed from real executions.
+
+Performance Notes
+-----------------
+On a 32GB RAM machine with CPU-first inference, expect:
+- LLM planning: 10-30 seconds with llama3.2:3b
+- Tool execution: < 1 second for most tools
+- Full 5-step task: 60-120 seconds total
+
+Use llama3.2:3b for speed, llama3.1:8b for better reasoning quality.

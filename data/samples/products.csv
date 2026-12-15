@@ -1,0 +1,16 @@
+id,name,category,price,stock,rating,description
+1,Laptop Pro 15,Electronics,1200.00,45,4.7,High-performance laptop with 32GB RAM
+2,Wireless Mouse,Accessories,25.00,200,4.5,Ergonomic wireless mouse with long battery life
+3,USB-C Hub 7-in-1,Accessories,30.00,150,4.3,Compact hub with HDMI, USB, and SD card slots
+4,Monitor 27in 4K,Electronics,400.00,30,4.8,Ultra-sharp 4K display with HDR support
+5,Mechanical Keyboard,Accessories,70.00,80,4.6,Tactile switches with RGB backlighting
+6,Webcam HD 1080p,Accessories,50.00,120,4.2,Full HD webcam with built-in noise-cancelling mic
+7,Headset Pro,Electronics,120.00,60,4.5,Over-ear headset with active noise cancellation
+8,SSD 1TB NVMe,Storage,100.00,90,4.9,Ultra-fast NVMe SSD with 3500MB/s read speed
+9,USB-C Cable 2m,Accessories,12.00,300,4.4,Durable braided USB-C cable with 100W charging
+10,Portable SSD 500GB,Storage,65.00,75,4.6,Rugged portable SSD with shock resistance
+11,Smart Speaker,Electronics,89.00,55,4.1,Voice-controlled smart speaker with premium sound
+12,Drawing Tablet,Accessories,80.00,40,4.5,Pressure-sensitive drawing tablet for creative work
+13,Laptop Stand,Accessories,35.00,110,4.3,Adjustable aluminum laptop stand
+14,Cable Organizer,Accessories,8.00,500,4.0,Reusable cable ties and organizer set
+15,NVMe Enclosure,Storage,25.00,65,4.7,USB 3.2 Gen 2 NVMe enclosure for fast transfers
