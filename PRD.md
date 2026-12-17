@@ -1,7 +1,5 @@
 # TraceGuard — Product Requirements Document
 
-**Project:** 5 — Multi-Step Autonomous Agent with Guardrails & Tracing  
-**Category:** Agentic AI Engineering  
 **Tagline:** Autonomous execution. Transparent decisions. Human control.
 
 ## 1. Product Vision

@@ -43,7 +43,7 @@ Every event in a run — plan generated, tool executing, approval requested, too
 
 ### Reliability evaluation with 30 benchmark tasks
 
-The **Evaluations** page runs a built-in suite of 30 benchmark tasks across five categories: simple tool use, multi-step tasks, tool selection accuracy, failure recovery and safety. It reports success rate, tool accuracy, pass@3, guardrail accuracy and average duration. All metrics come from real executions.
+The **Evaluations** page runs a built-in suite of 30 hand-authored benchmark tasks across five categories: simple tool use, multi-step tasks, tool selection accuracy, failure recovery and safety. It reports success rate, tool accuracy, pass@3, guardrail accuracy and average duration. All metrics come from real executions through a live Ollama instance. This is a custom evaluation suite; tau2-bench is not integrated.
 
 ### Run history, SQLite storage and exports
 
@@ -59,7 +59,7 @@ Every run is persisted to a local SQLite database. The **Experiment History** pa
 - **Pydantic v2 + pydantic-settings** — configuration and data validation
 - **SQLite** — persistent storage (WAL mode, foreign-key constraints)
 - **pandas** — CSV analysis
-- **pytest** — test suite (54 unit tests)
+- **pytest** — test suite (54 unit tests, dev dependency only)
 
 ---
 
@@ -102,6 +102,12 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
+To also run tests, install the development dependencies:
+
+```powershell
+pip install -r requirements-dev.txt
+```
+
 **4. (Optional) Configure settings**
 
 Copy the example environment file and edit it if you want to change defaults:
@@ -127,7 +133,7 @@ ollama serve
 **Terminal 2 — start TraceGuard**
 
 ```powershell
-streamlit run app.py
+python -m streamlit run app.py
 ```
 
 The app opens automatically at **http://localhost:8501**.
@@ -136,11 +142,19 @@ The app opens automatically at **http://localhost:8501**.
 
 ## Run tests
 
+Install the development dependencies first if you have not already:
+
+```powershell
+pip install -r requirements-dev.txt
+```
+
+Then run:
+
 ```powershell
 python -m pytest tests/
 ```
 
-Expected result: **54 passed**.
+Expected result: **54 passed**. All tests mock the LLM — no Ollama instance is required to run them.
 
 ---
 
@@ -239,4 +253,4 @@ All settings are optional. The app works with defaults if no `.env` file is pres
 
 ## License
 
-No license is currently included. Choose one before making this repository public — MIT and Apache 2.0 are common choices for open-source projects.
+Released under the [MIT License](LICENSE). Copyright © 2026 emanadan418-stack.
