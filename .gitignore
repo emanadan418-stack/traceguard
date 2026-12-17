@@ -37,7 +37,8 @@ dist/
 build/
 
 # ── Streamlit runtime ─────────────────────────────────────────────────────────
-.streamlit/
+# Track config.toml for deployment; ignore secrets.toml which may contain API keys
+.streamlit/secrets.toml
 
 # ── IDE / editor ──────────────────────────────────────────────────────────────
 .vscode/

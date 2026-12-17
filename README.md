@@ -1,322 +1,188 @@
 # TraceGuard
 
-**Autonomous AI agent with built-in guardrails, full execution tracing, and human approval controls.**
-
-TraceGuard runs tasks using a local LLM (via Ollama), breaks them into tool-based steps, enforces a safety policy on every action, records every decision in a trace log, and lets you approve or reject medium-risk operations before they execute.
+TraceGuard is an autonomous AI agent that executes multi-step tasks through a local language model, enforces a safety policy on every action, and records a full trace of everything it does. The goal is to make AI agent behaviour observable and controllable — you can see exactly what the agent planned, which tools it called, what the results were, and where it was blocked or required your approval.
 
 ---
 
-## What it does
+## What I built
 
-1. **Submits a natural-language task** to the agent (e.g. "Calculate 15% of 2500").
-2. **Plans the task** into discrete steps, each assigned to a registered tool.
-3. **Validates every tool call** against a policy engine before execution.
-4. **Pauses for human approval** when a medium-risk tool (file access, CSV analysis) is requested.
-5. **Executes the tool**, records the result, and moves to the next step.
-6. **Verifies completion** using the LLM and assigns a confidence score.
-7. **Stores the full trace** — every event, timing, approval decision — in SQLite.
+### Autonomous agent with multi-step planning
 
----
+The agent takes a natural-language task, asks the LLM to break it into discrete steps (each step assigned to a specific tool), executes the steps in order, and then verifies the result. If a plan fails validation — for example, a calculation task that produced no tool calls — the agent retries with an explicit hint before giving up.
 
-## Main features
+### Tool selection and execution via Ollama
 
-| Feature | Description |
-|---|---|
-| Agent Workspace | Submit tasks, watch execution, approve/reject actions |
-| Execution Traces | Full timestamped event timeline for every run |
-| Guardrails & Approvals | Review pending approvals and tool risk policies |
-| Evaluations | Run a 30-task benchmark suite with real metrics |
-| Experiment History | Browse, filter, inspect and export past runs |
-| Tools & Models | View registered tools, test them manually, manage Ollama models |
-| Settings | Configure agent limits, policy rules, and clear history |
+All LLM calls go through [Ollama](https://ollama.com), which runs the model locally on your machine. The adapter handles planning, tool hint injection on retries, completion verification and result summarisation. No API keys are needed.
 
-**Tool registry (6 tools):**
-- `calculator` — safe arithmetic (low risk)
-- `text_analyzer` — word/sentence/character count (low risk)
-- `json_validator` — JSON syntax check (low risk)
-- `csv_analyzer` — CSV statistics (medium risk — requires approval)
-- `document_reader` — read text files from `data/samples/` (medium risk — requires approval)
-- `dataset_search` — search CSV rows by keyword (medium risk — requires approval)
+### Six registered tools
 
----
+| Tool | What it does | Risk |
+|---|---|---|
+| `calculator` | Evaluates arithmetic expressions safely using Python's AST | Low |
+| `text_analyzer` | Word count, sentence count, character count, top words | Low |
+| `json_validator` | Checks whether a JSON string is syntactically valid | Low |
+| `csv_analyzer` | Loads a CSV file and returns column types and statistics | Medium |
+| `document_reader` | Reads a text file from the `data/samples/` directory | Medium |
+| `dataset_search` | Searches a CSV file for rows matching a keyword | Medium |
 
-## How it works
+No tool can execute unless it is registered. Attempting to use an unregistered tool is blocked outright.
 
-```
-User Task
-   │
-   ▼
-LLM Planner (Ollama)          ← generates a JSON step plan
-   │
-   ▼ for each step:
-Pre-validation                ← checks tool exists and args are valid
-   │
-Policy Engine                 ← classifies risk (low / medium / high)
-   │                               low  → auto-execute
-   │                               medium → pause for human approval
-   │                               high → blocked
-   ▼
-Tool Executor                 ← runs the tool in an isolated thread
-   │
-Trace Manager                 ← saves the event to SQLite
-   │
-   ▼ (after all steps)
-Completion Verifier (LLM)     ← confirms results and assigns confidence
-   │
-   ▼
-Result + Trace stored in DB
-```
+### Guardrails, risk levels and human approval
+
+Every tool call passes through a policy engine before it runs:
+
+- **Low risk** — executes immediately.
+- **Medium risk** — pauses execution and asks for your approval in the UI. You can approve or reject.
+- **High risk** — blocked entirely (path traversal, out-of-bounds file access, unregistered tools).
+
+The approval toggle can be turned off in settings for automated evaluation runs.
+
+### Execution traces and observability
+
+Every event in a run — plan generated, tool executing, approval requested, tool failed, task completed — is timestamped and stored in SQLite. The **Execution Traces** page shows the full timeline, an event-type summary and a download button for the raw JSON trace.
+
+### Reliability evaluation with 30 benchmark tasks
+
+The **Evaluations** page runs a built-in suite of 30 benchmark tasks across five categories: simple tool use, multi-step tasks, tool selection accuracy, failure recovery and safety. It reports success rate, tool accuracy, pass@3, guardrail accuracy and average duration. All metrics come from real executions.
+
+### Run history, SQLite storage and exports
+
+Every run is persisted to a local SQLite database. The **Experiment History** page lets you filter runs by status, search by task text, inspect individual traces and export runs as JSON or Markdown reports.
 
 ---
 
 ## Technology stack
 
-| Component | Technology |
+- **Python 3.11+** — language runtime
+- **Streamlit** — web UI framework
+- **Ollama** — local LLM inference (no cloud, no API key)
+- **Pydantic v2 + pydantic-settings** — configuration and data validation
+- **SQLite** — persistent storage (WAL mode, foreign-key constraints)
+- **pandas** — CSV analysis
+- **pytest** — test suite (54 unit tests)
+
+---
+
+## Requirements
+
+| Requirement | Download |
 |---|---|
-| UI | [Streamlit](https://streamlit.io) 1.35+ |
-| LLM | [Ollama](https://ollama.com) (local inference) |
-| Data validation | [Pydantic](https://docs.pydantic.dev) v2 |
-| Database | SQLite (WAL mode, FK constraints) |
-| Testing | [pytest](https://docs.pytest.org) |
-| Language | Python 3.11+ |
+| **Python 3.11 or later** | https://www.python.org/downloads/ |
+| **Ollama** | https://ollama.com/download |
 
----
+After installing Ollama, pull the recommended model:
 
-## Requirements and prerequisites
-
-### System requirements
-
-- **OS:** Windows 10/11, macOS 12+, or Linux
-- **RAM:** 8 GB minimum; 16 GB recommended for `llama3.2:3b`
-- **Python:** 3.11 or later (3.14 tested)
-- **Disk:** ~2 GB for the `llama3.2:3b` model
-
-### Required external software
-
-| Software | Purpose | Download |
-|---|---|---|
-| **Python 3.11+** | Runtime | https://www.python.org/downloads/ |
-| **Ollama** | Runs the LLM locally | https://ollama.com/download |
-
----
-
-## Everything that needs to be downloaded
-
-### 1. Python 3.11 or later
-
-Download from: **https://www.python.org/downloads/**
-
-> Windows users: tick **"Add Python to PATH"** during installation.
-
-Verify:
-```bash
-python --version
 ```
-
-### 2. Ollama
-
-Download from: **https://ollama.com/download**
-
-After installing, verify Ollama is running:
-```bash
-ollama --version
-```
-
-### 3. The LLM model
-
-Pull the recommended model (fastest on CPU):
-```bash
 ollama pull llama3.2:3b
 ```
 
-For better reasoning quality (requires ~8 GB RAM):
-```bash
-ollama pull llama3.1:8b
-```
+For better reasoning at the cost of speed, use `llama3.1:8b` instead (requires ~8 GB RAM).
 
 ---
 
-## Step-by-step installation
+## Installation and setup
 
-```bash
-# 1. Clone or download the repository
-git clone https://github.com/YOUR_USERNAME/traceguard.git
+**1. Clone the repository**
+
+```powershell
+git clone https://github.com/emanadan418-stack/traceguard.git
 cd traceguard
+```
 
-# 2. Create a virtual environment
+**2. Create and activate a virtual environment**
+
+```powershell
 python -m venv .venv
-
-# 3. Activate it
-# Windows:
 .venv\Scripts\activate
-# macOS / Linux:
-source .venv/bin/activate
+```
 
-# 4. Install dependencies
+**3. Install dependencies**
+
+```powershell
 pip install -r requirements.txt
 ```
 
----
+**4. (Optional) Configure settings**
 
-## Environment configuration
+Copy the example environment file and edit it if you want to change defaults:
 
-Copy `.env.example` to `.env` and edit as needed:
-
-```bash
-cp .env.example .env   # macOS / Linux
-copy .env.example .env  # Windows
+```powershell
+copy .env.example .env
 ```
 
-`.env` options:
-
-```env
-# Ollama
-OLLAMA_HOST=http://localhost:11434
-DEFAULT_MODEL=llama3.2:3b
-LLM_TIMEOUT=120
-
-# Agent
-MAX_STEPS=15
-MAX_RETRIES=3
-STEP_TIMEOUT=60
-
-# Policy
-REQUIRE_APPROVAL_MEDIUM=true
-BLOCK_HIGH_RISK=true
-```
-
-All settings have working defaults — the `.env` file is optional.
+The app works without a `.env` file. The defaults connect to Ollama at `http://localhost:11434` and use `llama3.2:3b`.
 
 ---
 
-## Launch the application
+## Run the application
 
-**Step 1: Start Ollama** (if not already running)
-```bash
+These two commands each occupy their own terminal — `ollama serve` runs continuously in the background.
+
+**Terminal 1 — start Ollama** (if it is not already running)
+
+```powershell
 ollama serve
 ```
 
-**Step 2: Start TraceGuard**
-```bash
+**Terminal 2 — start TraceGuard**
+
+```powershell
 streamlit run app.py
 ```
 
-The app opens at **http://localhost:8501** in your browser.
+The app opens automatically at **http://localhost:8501**.
 
 ---
 
-## How to use the main features
+## Run tests
 
-### Submit a task
-
-1. Click **Agent Workspace** in the sidebar.
-2. Type a task in the text area (or click an example task).
-3. Click **▶ Run Agent**.
-4. If the task needs file access, an approval panel appears — click **✅ Approve** or **❌ Reject**.
-5. When the run finishes, click **🔍 View Full Trace** to inspect every step.
-
-### Browse traces
-
-Click **Execution Traces** in the sidebar. Select any past run from the dropdown to see its full timestamped event log and download it as JSON.
-
-### Run the benchmark
-
-Click **Evaluations** in the sidebar. Select a model and category filter, then click **▶ Run Benchmark Tasks**. Results appear in a table with per-category breakdowns.
-
-### Test a tool directly
-
-Click **Tools & Models → 🔧 Tool Registry**, expand any tool, enter JSON arguments, and click **▶ Test**.
-
----
-
-## How to run tests
-
-```bash
-# Run all unit tests
+```powershell
 python -m pytest tests/
-
-# Verbose output
-python -m pytest tests/ -v
-
-# Single file
-python -m pytest tests/test_tools.py -v
 ```
 
-Expected output: **54 tests passed**.
-
-The integration tests (which require a live Ollama connection) are in the `scratchpad` directory and are not part of the standard test suite.
+Expected result: **54 passed**.
 
 ---
 
-## Common errors and solutions
-
-| Error | Cause | Fix |
-|---|---|---|
-| `ConnectionRefusedError` or `Ollama is offline` | Ollama is not running | Run `ollama serve` in a terminal |
-| `model not found` | Model not pulled | Run `ollama pull llama3.2:3b` |
-| `ModuleNotFoundError: streamlit` | Dependencies not installed | Activate venv and run `pip install -r requirements.txt` |
-| `sqlite3.OperationalError` on startup | DB permission issue | Delete `data/traceguard.db` and restart |
-| Task stuck at "Agent is working…" | LLM timeout | Increase `LLM_TIMEOUT` in `.env`, or use a smaller model |
-| Approval panel appears but buttons do nothing | Old browser tab | Refresh the page and re-approve |
-
----
-
-## Project folder structure
+## Project structure
 
 ```
 traceguard/
-├── app.py                      # Streamlit entry point
-├── requirements.txt            # Python dependencies
-├── .env.example                # Environment variable template
-├── .gitignore
-├── README.md
+├── app.py                    # Streamlit entry point
+├── requirements.txt
+├── .env.example
+├── .streamlit/
+│   └── config.toml           # Streamlit server and theme configuration
 │
-├── traceguard/                 # Core backend
-│   ├── config.py               # Settings (Pydantic, reads .env)
-│   ├── agent/
-│   │   └── orchestrator.py     # Agent run lifecycle
-│   ├── llm/
-│   │   └── adapter.py          # Ollama adapter (planning, verify, summarize)
-│   ├── tools/
-│   │   ├── base.py             # ToolResult, RiskLevel types
-│   │   ├── registry.py         # Tool registry singleton
-│   │   ├── executor.py         # Validates args, runs tools, handles timeouts
-│   │   ├── calculator.py
-│   │   ├── text_analyzer.py
-│   │   ├── json_validator.py
-│   │   ├── csv_analyzer.py
-│   │   ├── document_reader.py
-│   │   └── dataset_search.py
-│   ├── policy/
-│   │   └── engine.py           # Risk classification, approval gate
-│   ├── tracing/
-│   │   └── manager.py          # Records events to SQLite
-│   ├── database/
-│   │   └── db.py               # SQLite layer (runs, traces, approvals, evals)
-│   └── evaluation/
-│       ├── engine.py           # Benchmark runner
-│       └── tasks.py            # 30 benchmark task definitions
+├── traceguard/               # Backend
+│   ├── config.py             # Settings (reads .env)
+│   ├── agent/orchestrator.py # Full agent lifecycle
+│   ├── llm/adapter.py        # Ollama: plan, verify, summarise
+│   ├── tools/                # 6 tools + registry + executor
+│   ├── policy/engine.py      # Risk classification and approval gate
+│   ├── tracing/manager.py    # Records events to SQLite
+│   ├── database/db.py        # SQLite layer
+│   └── evaluation/           # Benchmark runner and 30 task definitions
 │
-├── ui/                         # Streamlit pages
-│   ├── styles.py               # Global CSS + badge helpers
+├── ui/                       # 8 Streamlit pages
+│   ├── styles.py
 │   └── pages/
-│       ├── overview.py         # Dashboard
-│       ├── workspace.py        # Task submission + approval
-│       ├── traces.py           # Execution timeline
-│       ├── guardrails.py       # Approvals + policy rules
-│       ├── evaluations.py      # Benchmark runner
-│       ├── history.py          # Past runs browser
-│       ├── tools_models.py     # Tool registry + Ollama models
-│       └── settings.py         # Agent + policy configuration
+│       ├── overview.py
+│       ├── workspace.py      # Task submission and approvals
+│       ├── traces.py
+│       ├── guardrails.py
+│       ├── evaluations.py
+│       ├── history.py
+│       ├── tools_models.py
+│       └── settings.py
 │
-├── tests/                      # Unit tests (54 tests)
+├── tests/                    # 54 unit tests
 │   ├── test_agent.py
 │   ├── test_tools.py
 │   └── test_policy.py
 │
-└── data/                       # Runtime data (not committed to git)
-    ├── traceguard.db           # SQLite database (created on first run)
-    └── samples/                # Sample files for tools
+└── data/
+    └── samples/              # Sample files for file-access tools
         ├── notes.txt
         ├── products.csv
         └── sales.csv
@@ -324,25 +190,53 @@ traceguard/
 
 ---
 
-## Limitations and features not yet implemented
+## Deployment
 
-- **LLM planning quality** depends on the model. `llama3.2:3b` is fast but sometimes needs a retry to select the right tool for complex tasks. `llama3.1:8b` plans more reliably at the cost of speed.
-- **No streaming output.** The agent runs synchronously; the UI shows a spinner while the LLM plans and executes.
-- **Single-user, single-process.** There is no authentication or multi-user session management. All users share one SQLite database.
-- **File access is restricted** to `data/samples/`. Writing files is not supported.
-- **No plugin system.** Adding a new tool requires writing a Python class and registering it in `tools/registry.py`.
-- **Evaluation benchmark** runs all tasks sequentially; a full run with `llama3.2:3b` takes 15–30 minutes.
-- **No persistent model selection.** The selected model resets to the default on page reload unless saved via **Tools & Models → Set as default**.
+### Local deployment (supported)
+
+The instructions above describe the supported deployment path. The app runs on any machine where Python 3.11+ and Ollama are both installed.
+
+### Self-hosted server (supported)
+
+The same setup works on a Linux or macOS server. Install Ollama, pull the model, run `ollama serve` as a background service, then start the app with `streamlit run app.py`. The SQLite database persists on the server's filesystem.
+
+### Cloud platforms — deployment blockers
+
+**Ollama must run on the same host or be reachable over the network.** This is the primary blocker for all standard PaaS platforms.
+
+| Platform | Verdict | Reason |
+|---|---|---|
+| Streamlit Community Cloud | ❌ Not supported | No Ollama, ephemeral filesystem |
+| Heroku, Render, Railway (standard) | ❌ Not supported | No Ollama available as a service |
+| Docker (self-hosted) | ✅ Supported | Run Ollama as a sidecar container |
+| Fly.io, DigitalOcean Droplet | ✅ Supported | Full VM access; install Ollama directly |
+
+### Docker deployment (self-hosted)
+
+Run Ollama separately and point TraceGuard at it via the `OLLAMA_HOST` environment variable:
+
+```
+OLLAMA_HOST=http://your-ollama-host:11434
+```
+
+The SQLite database writes to `data/traceguard.db` inside the container. Mount a volume there if you need persistent run history across container restarts.
+
+### Environment variables
+
+All settings are optional. The app works with defaults if no `.env` file is present.
+
+| Variable | Default | Description |
+|---|---|---|
+| `OLLAMA_HOST` | `http://localhost:11434` | Ollama server URL |
+| `DEFAULT_MODEL` | `llama3.2:3b` | Model name to use |
+| `LLM_TIMEOUT` | `120` | Seconds before an LLM call times out |
+| `MAX_STEPS` | `15` | Maximum agent steps per run |
+| `REQUIRE_APPROVAL_MEDIUM` | `true` | Pause for human approval on medium-risk tools |
+| `BLOCK_HIGH_RISK` | `true` | Block high-risk tool calls outright |
+| `DATABASE_PATH` | `data/traceguard.db` | SQLite database file path — set to a volume mount path in Docker |
 
 ---
 
 ## License
 
-No license file is included. You must choose one before making this repository public.
-
-Common choices:
-- **MIT** — permissive, minimal restrictions
-- **Apache 2.0** — permissive, includes patent protection
-- **AGPL-3.0** — copyleft, requires sharing modifications
-
-Add a `LICENSE` file at the repository root. GitHub provides a license picker at **Settings → Add a license**.
+No license is currently included. Choose one before making this repository public — MIT and Apache 2.0 are common choices for open-source projects.
